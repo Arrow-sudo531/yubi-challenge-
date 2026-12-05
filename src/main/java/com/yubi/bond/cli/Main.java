@@ -33,6 +33,7 @@ import java.util.Set;
  *              DIR/bonds.csv (or .json) + calendars.json + market.json + demand.csv, each if present
  *   price      --bonds FILE [--calendars FILE] [--market FILE] [--out FILE] [--threads N] [--strict]
  *   elasticity --demand FILE [--out FILE]
+ *   bench      --data DIR [--sizes 1000,10000] [--threads 1,2,4,8] [--reps 5] [--seed N]
  *   version
  * </pre>
  *
@@ -54,6 +55,7 @@ public final class Main {
             "  bond-engine run        --data DIR [--out FILE] [--threads N] [--strict]",
             "  bond-engine price      --bonds FILE [--calendars FILE] [--market FILE] [--out FILE] [--threads N] [--strict]",
             "  bond-engine elasticity --demand FILE [--out FILE]",
+            "  bond-engine bench      --data DIR [--sizes 1000,10000] [--threads 1,2,4,8] [--reps 5] [--seed N]",
             "  bond-engine version");
 
     private Main() {
@@ -84,6 +86,7 @@ public final class Main {
                     yield EXIT_OK;
                 }
                 case "run" -> runData(opts, out, err);
+                case "bench" -> bench(opts, out, err);
                 case "price" -> {
                     allow(opts, "bonds", "calendars", "market", "out", "threads", "strict");
                     yield price(path(opts, "bonds", true), path(opts, "calendars", false),
@@ -186,6 +189,51 @@ public final class Main {
                     : "elasticity estimated from " + elasticity.result().sampleSize() + " observations");
         }
         return failed > 0 && opts.containsKey("strict") ? EXIT_RECORD_FAILURES : EXIT_OK;
+    }
+
+    /** Benchmarks on a SYNTHETIC portfolio priced against the curve and calendar in DIR. */
+    private static int bench(Map<String, String> opts, PrintStream out, PrintStream err) {
+        allow(opts, "data", "sizes", "threads", "reps", "seed");
+        Path dir = path(opts, "data", true);
+        Map<String, HolidayCalendar> calendars = CalendarReader.read(InputFile.read(dir.resolve("calendars.json")));
+        MarketDataReader.Snapshot snap = MarketDataReader.read(InputFile.read(dir.resolve("market.json")));
+        ReportWriter.CurveSection cs = curve(snap, calendars);
+        if (cs.result() == null) {
+            throw new InputFormatException("bench needs a valid curve: " + cs.unavailableReason());
+        }
+        int cpus = Runtime.getRuntime().availableProcessors();
+        List<Integer> sizes = intList(opts.getOrDefault("sizes", "1000,10000"), "sizes");
+        List<Integer> threads = intList(opts.getOrDefault("threads",
+                new java.util.TreeSet<>(List.of(1, 2, 4, 8, cpus)).stream().map(String::valueOf)
+                        .collect(java.util.stream.Collectors.joining(","))), "threads");
+        int reps = intList(opts.getOrDefault("reps", "5"), "reps").get(0);
+        long seed;
+        try {
+            seed = Long.parseLong(opts.getOrDefault("seed", "20261206"));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("--seed must be an integer", e);
+        }
+        err.println("bench: sizes=" + sizes + " threads=" + threads + " reps=" + reps + " seed=" + seed);
+        out.print(com.yubi.bond.bench.Benchmark.run(new com.yubi.bond.bench.Benchmark.Config(sizes, threads, reps, seed),
+                snap.referenceDate(), calendars.get(snap.calendar()), cs.result().curve(), snap.snapshotId()));
+        out.flush();
+        return EXIT_OK;
+    }
+
+    private static List<Integer> intList(String text, String name) {
+        List<Integer> out = new ArrayList<>();
+        for (String part : text.split(",")) {
+            try {
+                int v = Integer.parseInt(part.trim());
+                if (v < 1) {
+                    throw new NumberFormatException();
+                }
+                out.add(v);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("--" + name + " must be positive integers; got '" + text + "'", e);
+            }
+        }
+        return out;
     }
 
     private static ReportWriter.CurveSection curve(MarketDataReader.Snapshot s, Map<String, HolidayCalendar> calendars) {

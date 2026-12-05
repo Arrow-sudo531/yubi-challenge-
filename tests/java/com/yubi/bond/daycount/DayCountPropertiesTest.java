@@ -73,4 +73,35 @@ class DayCountPropertiesTest {
     net.jqwik.api.Arbitrary<Integer> frequencies() {
         return net.jqwik.api.Arbitraries.of(1, 2, 4, 12);
     }
+
+    /**
+     * The O(1) {@link IcmaReference#periodsBetween} equals the definition summed period by period
+     * (the original O(n) implementation, kept here as the reference), for spans up to 50 years.
+     */
+    @Property(tries = 3000, seed = SEED)
+    void icmaClosedFormMatchesPeriodByPeriodSum(@ForAll @IntRange(min = 0, max = 20000) int anchorOffset,
+                                                @ForAll("frequencies") int frequency,
+                                                @ForAll boolean eom,
+                                                @ForAll @IntRange(min = -6000, max = 6000) int a,
+                                                @ForAll @IntRange(min = 0, max = 18300) int len) {
+        IcmaReference ref = new IcmaReference(day(anchorOffset), frequency, eom);
+        LocalDate start = day(anchorOffset + a);
+        LocalDate end = start.plusDays(len);
+        double expected = 0.0;
+        int k = ref.indexAtOrBefore(start);
+        for (LocalDate ps = ref.notionalDate(k); ps.isBefore(end); ps = ref.notionalDate(++k)) {
+            LocalDate pe = ref.notionalDate(k + 1);
+            LocalDate os = start.isAfter(ps) ? start : ps;
+            LocalDate oe = end.isBefore(pe) ? end : pe;
+            expected += (double) java.time.temporal.ChronoUnit.DAYS.between(os, oe)
+                    / java.time.temporal.ChronoUnit.DAYS.between(ps, pe);
+        }
+        double actual = ref.periodsBetween(start, end);
+        assertEquals(expected, actual, 1e-12 * Math.max(1.0, expected));
+        assertEquals(actual / frequency, DayCount.ACT_ACT_ICMA.yearFraction(start, end, ref), 0.0);
+        if (len > 0 && ref.notionalDate(ref.indexAtOrBefore(start)).equals(start)
+                && ref.notionalDate(ref.indexAtOrBefore(end)).equals(end)) {
+            assertEquals(Math.rint(actual), actual, 0.0, "whole periods must be an exact integer");
+        }
+    }
 }

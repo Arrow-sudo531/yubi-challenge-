@@ -66,17 +66,26 @@ public final class ReportWriter {
 
     public static String toJson(Report report) {
         StringWriter sw = new StringWriter();
-        // ASCII-only output (non-ASCII escaped as XXXX): bytes do not depend on console or file charset.
+        write(report, sw);
+        return sw.toString();
+    }
+
+    /** Streams the report to {@code out} (not closed). Same bytes as {@link #toJson}. */
+    public static void write(Report report, java.io.Writer out) {
+        // ASCII-only output (non-ASCII written as JSON escapes): bytes do not depend on console or file charset.
         JsonFactory factory = JsonFactory.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
-        try (JsonGenerator g = factory.createGenerator(sw)) {
+        try {
+            JsonGenerator g = factory.createGenerator(out);
             DefaultIndenter indenter = new DefaultIndenter("  ", "\n");
             g.setPrettyPrinter(new DefaultPrettyPrinter()
                     .withObjectIndenter(indenter).withArrayIndenter(indenter));
             write(g, report);
+            g.flush();
+            out.write('\n');
+            out.flush();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return sw.toString() + "\n";
     }
 
     private static void write(JsonGenerator g, Report r) throws IOException {

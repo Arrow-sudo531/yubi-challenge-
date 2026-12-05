@@ -1,6 +1,7 @@
 package com.yubi.bond.daycount;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.YearMonth;
 import java.util.Objects;
 
@@ -37,6 +38,34 @@ public record IcmaReference(LocalDate anchor, int frequency, boolean endOfMonth)
             date = YearMonth.from(date).atEndOfMonth();
         }
         return date;
+    }
+
+    /**
+     * Length of {@code [start, end)} in coupon periods on this grid: each notional period P contributes
+     * {@code overlapDays(P) / days(P)}. Whole periods contribute exactly 1, so only the first and last
+     * partial periods need a division, giving O(1) work and two roundings:
+     * {@code (firstPartial + lastPartial) + wholePeriods}. On a regular coupon date the result is an
+     * exact integer.
+     */
+    public double periodsBetween(LocalDate start, LocalDate end) {
+        if (end.isBefore(start)) {
+            throw new IllegalArgumentException("end " + end + " is before start " + start);
+        }
+        if (start.equals(end)) {
+            return 0.0;
+        }
+        int k = indexAtOrBefore(start);
+        int m = indexAtOrBefore(end);
+        LocalDate kStart = notionalDate(k);
+        LocalDate kEnd = notionalDate(k + 1);
+        if (k == m) {
+            return (double) ChronoUnit.DAYS.between(start, end) / ChronoUnit.DAYS.between(kStart, kEnd);
+        }
+        double first = (double) ChronoUnit.DAYS.between(start, kEnd) / ChronoUnit.DAYS.between(kStart, kEnd);
+        LocalDate mStart = notionalDate(m);
+        double last = mStart.equals(end) ? 0.0
+                : (double) ChronoUnit.DAYS.between(mStart, end) / ChronoUnit.DAYS.between(mStart, notionalDate(m + 1));
+        return (first + last) + (m - k - 1);
     }
 
     /** Largest k with {@code notionalDate(k) <= date}. */

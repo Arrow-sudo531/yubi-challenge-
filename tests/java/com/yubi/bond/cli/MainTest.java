@@ -49,6 +49,8 @@ class MainTest {
         assertEquals(2, run("price", "--bonds", "x", "--bogus", "1").code());
         assertEquals(2, run("price", "--bonds", "x", "--bonds", "y").code());
         assertEquals(2, run("run", "--data", DATA.toString(), "--threads", "0").code());
+        assertEquals(2, run("bench").code());
+        assertEquals(2, run("bench", "--data", DATA.toString(), "--sizes", "0").code());
     }
 
     @Test

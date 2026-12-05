@@ -74,11 +74,10 @@ public final class BondPricer {
                 : 100.0 * bond.couponRate() * couponFraction(bond, current.accrualStart(), settlement);
 
         IcmaReference grid = s.icmaReference();
-        int f = s.frequency().perYear();
         List<CashFlow> future = new ArrayList<>();
         for (CashFlow cf : allCashFlows(bond)) {
             if (cf.accrualEnd().isAfter(settlement)) {
-                double t = f * DayCount.ACT_ACT_ICMA.yearFraction(settlement, cf.accrualEnd(), grid);
+                double t = grid.periodsBetween(settlement, cf.accrualEnd()); // = f * ActAct_ICMA, O(1)
                 future.add(new CashFlow(cf.type(), cf.accrualStart(), cf.accrualEnd(), cf.paymentDate(),
                         cf.accrualFraction(), cf.amount(), t));
             }

@@ -19,9 +19,13 @@ build:
 test:
 	docker build --target build --progress=plain -t $(IMAGE)-test .
 
-## bench: long-running benchmarks (kept out of `make run`).
+## bench: latency p50/p95/p99, throughput and parallel speedup on a SYNTHETIC seeded portfolio
+##        (base load 1,000 bonds; 5,000; 10,000 = 10x) at 1/2/4/8/all threads -> out/bench.json.
+BENCH_ARGS ?= --sizes 1000,5000,10000 --reps 5
 bench: build
-	@echo "bench: not implemented yet (step 8)"
+	mkdir -p out
+	$(DOCKER_RUN) bench --data /app/data $(BENCH_ARGS) > out/bench.json
+	@cat out/bench.json
 
 ## test-local: same tests via the pinned Maven Wrapper, without Docker.
 test-local:

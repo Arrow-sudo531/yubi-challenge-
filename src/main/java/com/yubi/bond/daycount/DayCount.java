@@ -80,21 +80,7 @@ public enum DayCount {
             if (start.equals(end)) {
                 return 0.0;
             }
-            // Find k such that notional(k) <= start < notional(k+1).
-            int k = ref.indexAtOrBefore(start);
-            double fraction = 0.0;
-            LocalDate periodStart = ref.notionalDate(k);
-            while (periodStart.isBefore(end)) {
-                LocalDate periodEnd = ref.notionalDate(k + 1);
-                LocalDate overlapStart = start.isAfter(periodStart) ? start : periodStart;
-                LocalDate overlapEnd = end.isBefore(periodEnd) ? end : periodEnd;
-                long overlap = ChronoUnit.DAYS.between(overlapStart, overlapEnd);
-                long periodDays = ChronoUnit.DAYS.between(periodStart, periodEnd);
-                fraction += (double) overlap / ((double) ref.frequency() * periodDays);
-                k++;
-                periodStart = periodEnd;
-            }
-            return fraction;
+            return ref.periodsBetween(start, end) / ref.frequency();
         }
     };
 
