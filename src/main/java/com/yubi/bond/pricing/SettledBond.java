@@ -54,6 +54,13 @@ public final class SettledBond {
         return frequency;
     }
 
+    /** Compact description for diagnostics and test failure reports. */
+    @Override
+    public String toString() {
+        return "SettledBond[" + bond.id() + ", coupon=" + bond.couponRate() + ", " + bond.dayCount().label()
+                + ", " + bond.scheduleRule() + ", settlement=" + settlement + ", flows=" + amounts.length + "]";
+    }
+
     int size() {
         return amounts.length;
     }

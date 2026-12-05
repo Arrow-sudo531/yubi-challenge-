@@ -96,6 +96,43 @@ public final class BondPricer {
         return sum;
     }
 
+    /**
+     * Dirty price and its first two yield derivatives in one pass. With {@code v = 1/(1+y/f)}:
+     * <pre>
+     *   P   = sum CF_i v^t_i
+     *   P'  = -sum t_i CF_i v^(t_i+1) / f
+     *   P'' =  sum t_i (t_i+1) CF_i v^(t_i+2) / f^2
+     * </pre>
+     * Also returns {@code sum t_i CF_i v^t_i}, used for Macaulay duration.
+     */
+    public static PriceDerivatives priceDerivatives(SettledBond sb, double y) {
+        int f = sb.frequency();
+        double logGrowth = logOnePlusYieldOverF(y, f);
+        double v = 1.0 / (1.0 + y / f);
+        double p = 0.0;
+        double tWeighted = 0.0;
+        double ttWeighted = 0.0;
+        for (int i = 0; i < sb.size(); i++) {
+            double t = sb.periods(i);
+            double pv = sb.amount(i) * StrictMath.exp(-t * logGrowth);
+            p += pv;
+            tWeighted += t * pv;
+            ttWeighted += t * (t + 1.0) * pv;
+        }
+        double d1 = -tWeighted * v / f;
+        double d2 = ttWeighted * v * v / ((double) f * f);
+        return new PriceDerivatives(p, d1, d2, tWeighted);
+    }
+
+    /**
+     * @param dirty        dirty price P
+     * @param firstDeriv   dP/dy
+     * @param secondDeriv  d2P/dy2
+     * @param timeWeighted sum t_i PV_i (t in coupon periods)
+     */
+    public record PriceDerivatives(double dirty, double firstDeriv, double secondDeriv, double timeWeighted) {
+    }
+
     /** Clean price per 100 face for yield {@code y}. */
     public static double cleanPrice(SettledBond sb, double y) {
         return dirtyPrice(sb, y) - sb.accruedInterest();
