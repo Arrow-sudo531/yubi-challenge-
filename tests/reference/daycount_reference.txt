@@ -1,0 +1,21 @@
+QuantLib 1.44
+OK       30/360 BB 2023-03-15->2024-03-15     quantlib=1 test=1
+OK       30/360 BB 2024-01-31->2024-02-28     quantlib=0.077777777777777779 test=0.077777777777777779
+OK       30/360 BB 2024-01-31->2024-02-29     quantlib=0.080555555555555561 test=0.080555555555555561
+OK       30/360 BB 2024-01-31->2024-03-31     quantlib=0.16666666666666666 test=0.16666666666666666
+OK       30/360 BB 2024-01-30->2024-03-31     quantlib=0.16666666666666666 test=0.16666666666666666
+OK       30/360 BB 2024-01-29->2024-03-31     quantlib=0.17222222222222222 test=0.17222222222222222
+OK       30/360 BB 2023-02-28->2023-03-31     quantlib=0.09166666666666666 test=0.09166666666666666
+OK       30/360 BB 2024-02-29->2024-08-31     quantlib=0.50555555555555554 test=0.50555555555555554
+OK       30/360 BB 2024-05-31->2024-05-31     quantlib=0 test=0
+OK       ACT/360 2024 full year               quantlib=1.0166666666666666 test=1.0166666666666666
+OK       ACT/360 2024 H1                      quantlib=0.50555555555555554 test=0.50555555555555554
+OK       ACT/365F 2023                        quantlib=1 test=1
+OK       ACT/365F 2024                        quantlib=1.0027397260273974 test=1.0027397260273974
+OK       ICMA regular semi                    quantlib=0.5 test=0.5
+OK       ICMA partial regular                 quantlib=0.024725274725274724 test=0.024725274725274724
+OK       ICMA short first annual              quantlib=0.41095890410958902 test=0.41095890410958902
+OK       ICMA long first annual               quantlib=0.91506849315068495 test=0.91506849315068495
+OK       ICMA long first semi                 quantlib=0.91576086956521741 test=0.91576086956521741
+OK       ICMA EOM semi                        quantlib=0.5 test=0.5
+19/19 match
