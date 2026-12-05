@@ -1,0 +1,8 @@
+.git
+target
+.idea
+.vscode
+out
+*.md
+!SUBMISSION.md
+.jqwik-database
