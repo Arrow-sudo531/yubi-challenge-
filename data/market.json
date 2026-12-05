@@ -1,0 +1,19 @@
+{
+  "snapshot_id": "SYNTHETIC-INR-2026-12-04-v1",
+  "label": "SYNTHETIC market data for demonstration only: rates are made up, not observed quotes",
+  "reference_date": "2026-12-04",
+  "calendar": "IN_FIXED_SAMPLE",
+  "instruments": [
+    {"type": "DEPOSIT", "id": "DEP-1M", "maturity": "2027-01-04", "rate": 0.0640, "day_count": "ACT/365F"},
+    {"type": "DEPOSIT", "id": "DEP-3M", "maturity": "2027-03-04", "rate": 0.0655, "day_count": "ACT/365F"},
+    {"type": "DEPOSIT", "id": "DEP-6M", "maturity": "2027-06-04", "rate": 0.0665, "day_count": "ACT/365F"},
+    {"type": "PAR_BOND", "id": "PAR-1Y", "maturity": "2027-12-04", "coupon_rate": 0.0670, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-2Y", "maturity": "2028-12-04", "coupon_rate": 0.0680, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-3Y", "maturity": "2029-12-04", "coupon_rate": 0.0690, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-5Y", "maturity": "2031-12-04", "coupon_rate": 0.0705, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-7Y", "maturity": "2033-12-04", "coupon_rate": 0.0715, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-10Y", "maturity": "2036-12-04", "coupon_rate": 0.0725, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-15Y", "maturity": "2041-12-04", "coupon_rate": 0.0732, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"},
+    {"type": "PAR_BOND", "id": "PAR-30Y", "maturity": "2056-12-04", "coupon_rate": 0.0740, "frequency": "SEMI_ANNUAL", "day_count": "30/360", "payment_convention": "FOLLOWING"}
+  ]
+}

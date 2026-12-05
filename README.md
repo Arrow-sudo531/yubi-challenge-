@@ -4,7 +4,8 @@ A deterministic bond pricing engine: term sheet in, auditable cash-flow schedule
 and risk measures out. Same inputs, market-data snapshot and configuration always give
 byte-identical output.
 
-> Status: skeleton (build, test and container pipeline). Pricing modules are added step by step.
+> Status: steps 1–7 done (day counts, schedules, pricing, yield/risk, curve, elasticity, CLI/I/O and
+> parallel batch). Benchmarks and final write-up come in step 8.
 
 ## Run
 
@@ -17,6 +18,24 @@ make bench   # long benchmarks (kept out of `make run`)
 ```
 
 Without Docker (needs JDK 21): `./mvnw verify` (Windows: `mvnw.cmd verify`).
+
+`make run` writes `out/report.json` and prints a summary such as
+`priced 17 of 30 records; 13 failed (see bonds[].error)`. The 13 failures are deliberately broken
+sample records, one or more per error code.
+
+### CLI
+
+```sh
+java -jar bond-engine.jar run        --data DIR [--out FILE] [--threads N] [--strict]
+java -jar bond-engine.jar price      --bonds FILE [--calendars FILE] [--market FILE] [--out FILE] [--threads N] [--strict]
+java -jar bond-engine.jar elasticity --demand FILE [--out FILE]
+java -jar bond-engine.jar version
+```
+
+Input schema, defaults, error codes and exit codes: [data/README.md](data/README.md).
+The report states its conventions (`conventions`), identifies every input by SHA-256, and lists each
+bond's cash flows with their accrual fractions and discount periods. It contains no timestamps or
+thread counts, so the output is byte-identical for any `--threads` (tested).
 
 ### Measured build time (`docker build --no-cache`, 12-core Windows 11 host, Docker 29.10.1)
 

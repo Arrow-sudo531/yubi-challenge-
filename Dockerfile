@@ -9,6 +9,7 @@ WORKDIR /build
 COPY pom.xml ./
 COPY src ./src
 COPY tests ./tests
+COPY data ./data
 COPY SUBMISSION.md ./
 # `verify` runs the enforcer, compiles with -Werror and runs every test.
 # A single failing test fails this RUN step and therefore the whole image build.
@@ -26,4 +27,4 @@ COPY data /app/data
 USER engine
 
 ENTRYPOINT ["java", "-XX:+UseParallelGC", "-jar", "/app/bond-engine.jar"]
-CMD ["version"]
+CMD ["run", "--data", "/app/data"]

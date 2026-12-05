@@ -4,9 +4,12 @@ DOCKER_RUN = docker run --rm --network none $(IMAGE)
 
 .PHONY: run build test bench test-local clean
 
-## run: build the image (compiles + runs all tests) and run the engine on sample data, offline.
+## run: build the image (compiles + runs all tests), then price the sample data in data/ offline.
+##      Report: out/report.json (summary on stderr). Same inputs always give the same bytes.
 run: build
-	$(DOCKER_RUN) version
+	mkdir -p out
+	$(DOCKER_RUN) run --data /app/data > out/report.json
+	@echo "wrote out/report.json"
 
 ## build: production image; fails if any test fails.
 build:
