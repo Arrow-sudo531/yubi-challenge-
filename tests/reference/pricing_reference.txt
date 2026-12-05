@@ -1,0 +1,6 @@
+QuantLib 1.44
+A 5% semi ICMA               dirty=106.091146201597 clean=104.909080984206 accrued=1.182065217391 firstCoupon=2.500000000000
+A' negative yield            dirty=144.777740776434 clean=143.595675559043 accrued=1.182065217391 firstCoupon=2.500000000000
+B 6.5% annual 30/360         dirty=100.312742790600 clean=96.539131679489 accrued=3.773611111111 firstCoupon=6.500000000000
+C short front semi ICMA      dirty=104.282926475243 clean=103.454122127417 accrued=0.828804347826 firstCoupon=2.269021739130
+D long back qtr ACT/365F     dirty=97.643406312548 clean=97.424228230356 accrued=0.219178082192 firstCoupon=0.997260273973
