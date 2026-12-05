@@ -18,6 +18,16 @@ make bench   # long benchmarks (kept out of `make run`)
 
 Without Docker (needs JDK 21): `./mvnw verify` (Windows: `mvnw.cmd verify`).
 
+### Measured build time (`docker build --no-cache`, 12-core Windows 11 host, Docker 29.10.1)
+
+| Scenario | Total | Breakdown |
+|---|---|---|
+| Base images already present | **59.7 s** | Maven download + compile + 77 tests: 55.5 s |
+| Clean machine (no images, no cache) | 585 s | image download 513 s on a slow link; Maven step 47.5 s |
+
+Run time after the build: 1.0 s (`docker run --network none`). The clean-machine figure is
+dominated by downloading about 400 MB of base images, so it depends on bandwidth.
+
 ## Layout
 
 ```

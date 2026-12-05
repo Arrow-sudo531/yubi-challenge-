@@ -6,16 +6,16 @@
 FROM maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /build
 
-# Resolve dependencies and plugins first so this layer is cached across source edits.
 COPY pom.xml ./
-RUN mvn -B -q -ntp org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline || true
-
 COPY src ./src
 COPY tests ./tests
 COPY SUBMISSION.md ./
 # `verify` runs the enforcer, compiles with -Werror and runs every test.
 # A single failing test fails this RUN step and therefore the whole image build.
-RUN mvn -B -ntp verify
+# Only artifacts the build actually uses are downloaded (no go-offline over-fetch), with
+# 16 parallel downloads. The cache mount keeps ~/.m2 between local rebuilds; on a clean
+# machine it starts empty, and it never ends up inside an image.
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.artifact.threads=16 verify
 
 # ---------- Stage 2: runtime (JRE only, no build tools, no network needed) ----------
 FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443 AS runtime
