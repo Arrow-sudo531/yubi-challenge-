@@ -108,7 +108,7 @@ class YieldAndRiskTest {
                 bond("2024-03-15", "2054-03-15", Frequency.SEMI_ANNUAL, StubType.NONE, 0.05, DayCount.ACT_ACT_ICMA),
                 d("2025-01-10"));
         double target = BondPricer.dirtyPrice(sb, 0.08);
-        YieldSolver.Result r = YieldSolver.solveFromDirty(sb, target, -1.9, YieldSolver.Config.DEFAULT);
+        YieldSolver.Result r = YieldSolver.solveFromDirty(sb, target, -1.9, MonotoneSolver.Config.DEFAULT);
         assertTrue(r.bisectionSteps() > 0, "expected at least one bisection step: " + r);
         assertEquals(0.08, r.yield(), 1e-12);
     }
@@ -140,7 +140,7 @@ class YieldAndRiskTest {
                 d("2025-01-10"));
         double target = BondPricer.dirtyPrice(sb, 0.07);
         SolverException e = assertThrows(SolverException.class,
-                () -> YieldSolver.solveFromDirty(sb, target, 0.5, new YieldSolver.Config(2, 1e-11, 1e-14)));
+                () -> YieldSolver.solveFromDirty(sb, target, 0.5, new MonotoneSolver.Config(2, 1e-11, 1e-14)));
         assertTrue(e.getMessage().contains("did not converge"));
     }
 
@@ -157,8 +157,8 @@ class YieldAndRiskTest {
 
     @Test
     void solverConfigIsValidated() {
-        assertThrows(IllegalArgumentException.class, () -> new YieldSolver.Config(0, 1e-11, 1e-14));
-        assertThrows(IllegalArgumentException.class, () -> new YieldSolver.Config(10, 0.0, 1e-14));
-        assertThrows(IllegalArgumentException.class, () -> new YieldSolver.Config(10, 1e-11, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> new MonotoneSolver.Config(0, 1e-11, 1e-14));
+        assertThrows(IllegalArgumentException.class, () -> new MonotoneSolver.Config(10, 0.0, 1e-14));
+        assertThrows(IllegalArgumentException.class, () -> new MonotoneSolver.Config(10, 1e-11, -1.0));
     }
 }
