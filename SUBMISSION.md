@@ -1,8 +1,8 @@
 Submission Header: Problem 1 - High-Precision Bond Pricing Engine
 Candidate Name: Aman Shakya
-Institution & Roll Identifier: VIT Bhopal University | [ROLL NUMBER]
-GitHub Repository Link: [URL]
-Target Commit Hash: [SHA]
+Institution & Roll Identifier: VIT Bhopal University | 23BCG10119
+GitHub Repository Link: https://github.com/Arrow-sudo531/yubi-challenge-
+Target Commit Hash: d51e29226e7e8b644c3ecf31ada628fc59bf3982
 
 ## 1. Problem Definition
 Price fixed-rate and zero-coupon bonds deterministically. The engine turns term sheets, holiday calendars and a versioned market snapshot into a reproducible cash-flow schedule. It then produces accrued interest, clean and dirty price, yield, durations, convexity, DV01, curve price and Z-spread, plus a log-log price-elasticity estimate. The same inputs always give the same bytes.
