@@ -253,7 +253,8 @@ class InputParsingTest {
         assertEquals(List.of("SYNTHETIC test"), d.notes());
         assertEquals(2, d.observations().size());
         assertEquals(List.of(4, 5), d.rejected().stream().map(DemandReader.RowError::line).toList());
-        assertThrows(InputFormatException.class, () -> DemandReader.read(file("d.csv", "p,q\n1,2\n")));
-        assertThrows(InputFormatException.class, () -> DemandReader.read(file("d.csv", "price,qty\n")));
+        // no recognisable price/quantity column, or two quantity columns: rejected, never guessed
+        assertThrows(InputFormatException.class, () -> DemandReader.read(file("d.csv", "cost,amount\n1,2\n")));
+        assertThrows(InputFormatException.class, () -> DemandReader.read(file("d.csv", "price,qty,units\n1,2,3\n")));
     }
 }

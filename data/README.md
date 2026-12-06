@@ -12,6 +12,12 @@ and demand data are **SYNTHETIC**, and the holiday calendar is a simplified samp
 | `demand.csv` | price/quantity observations for elasticity | `--demand` |
 | `generate_demand.py` | reproduces `demand.csv` (seed 20261206, stdlib only) | — |
 
+`run --data DIR` uses these standard names when present. Otherwise each other `.csv`, `.tsv` or
+`.json` file in the folder is classified by content: JSON with `calendars` is a calendar file, JSON
+with `snapshot_id` or `instruments` is market data, a CSV with a price and a quantity column is
+demand data, and anything else is term sheets. Two files for the same role is an error naming both
+(the engine never guesses between files); each detected file is reported on stderr.
+
 Every input file's SHA-256 is written in the report (`inputs[]`), and the snapshot id in
 `market_data.snapshot_id`, so a result can always be traced back to its exact inputs.
 
@@ -120,7 +126,9 @@ an official exchange or RBI calendar.
 
 ## Demand data (`demand.csv`)
 
-Columns `price,quantity`, both > 0. `#` lines are copied to the report as `data_notes` (used to label
+One price column (`price`, `unit_price`, `avg_price`, ...) and one quantity column (`quantity`, `qty`,
+`units_sold`, `volume`, ...), any header style, both > 0. Other columns (e.g. a date) are ignored and
+named in `data_notes`. `#` lines are copied to the report as `data_notes` (used to label
 data as SYNTHETIC). Bad rows are listed in `rows_rejected` and left out; `n` reports how many rows
 were used. Fewer than 3 usable rows, or prices that are all the same, give `status: REJECTED`.
 

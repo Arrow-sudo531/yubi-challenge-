@@ -57,8 +57,8 @@ public final class ReportWriter {
 
     /** Conventions the numbers depend on, stated in the output itself. */
     static final String[][] CONVENTIONS = {
-        {"units", "prices, accrued, cash flows and DV01 per 100 face; rates, yields and spreads as decimals"},
-        {"clean_dirty", "dirty = clean + accrued; accrued = 100 * coupon * dayCount(accrual start, settlement); no ex-coupon period"},
+        {"units", "prices, accrued, cash flows and DV01 per 100 original face; rates, yields and spreads as decimals"},
+        {"clean_dirty", "dirty = clean + accrued; accrued = outstanding face (100 unless amortizing) * coupon * dayCount(accrual start, settlement); no ex-coupon period"},
         {"yield", "street/ICMA yield compounded at coupon frequency f: dirty = sum CF_i (1 + y/f)^(-t_i), t_i = f * ACT/ACT ICMA(settlement, accrual end_i)"},
         {"risk", "Macaulay and modified duration in years, convexity in years^2, DV01 = -dP/dy * 0.0001 (analytic, at the yield)"},
         {"amortization", "principal repaid on coupon dates per 100 original face; coupons accrue on the face outstanding at period start; prices are per 100 original face"},

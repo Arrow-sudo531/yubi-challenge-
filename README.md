@@ -10,8 +10,8 @@ and on any platform (checked: Linux container and Windows JVM give the same SHA-
 Requirements: Docker and make. No local JDK or Maven needed.
 
 ```sh
-make run                 # build image (compiles + runs all 215 tests), then price data/ offline -> out/report.json
-make run DATA=my/dir     # same, but price your own files (bonds.csv|json [+ calendars.json, market.json, demand.csv])
+make run                 # build image (compiles + runs all 219 tests), then price data/ offline -> out/report.json
+make run DATA=my/dir     # same, but price your own folder (file names detected; see data/README.md)
 make test                # full test suite inside the pinned build image
 make bench               # latency / throughput / speedup benchmarks -> out/bench.json (not part of make run)
 ```
@@ -74,7 +74,7 @@ Scope: fixed-rate and zero-coupon bonds, bullet or amortizing, with optional cal
 schedules (workout yields; no volatility model, so no OAS). Settlement lag is not applied (settlement
 is given or defaults to the market reference date). No ex-coupon periods.
 
-## How correctness is checked (215 tests, all run inside `docker build`; any failure fails the build)
+## How correctness is checked (219 tests, all run inside `docker build`; any failure fails the build)
 
 - **External references.** QuantLib 1.44 provides day counts, schedules, prices, accrued, yields,
   durations, convexity, BPV, the bootstrapped curve and the Z-spread. SciPy 1.15.3 provides the
@@ -106,6 +106,7 @@ is given or defaults to the market reference date). No ex-coupon periods.
   - an unreachable price and solver non-convergence
   - constant-price and too-small demand data
   - other header styles, aliases, separators, date and rate formats; typos vs unrelated columns
+  - data folders with other file names (detected by content; ambiguity is an error)
 - `SUBMISSION.md` ≤ 800 words is a test too.
 
 ## Benchmarks (`make bench`, measured 2026-12-06)
@@ -146,7 +147,7 @@ Host: the same laptop with Docker Desktop. `make` is not installed on it, so the
 
 | Scenario | Total | Breakdown |
 |---|---|---|
-| Base images present, **empty Maven cache** (cache mount pruned) | **64 s** | Maven step (download all dependencies, compile, 215 tests): 59.2 s; base images **not** downloaded |
+| Base images present, **empty Maven cache** (cache mount pruned) | **74 s** (64-74 s over three runs) | Maven step (download all dependencies, compile, 219 tests): 70.3 s; base images **not** downloaded |
 | Clean machine (no images, no cache), measured at step 1 | 585 s | base-image download 513 s (about 400 MB on a slow link); Maven step 47.5 s |
 
 A container run of the sample data takes about 2 s. The 3-minute budget holds whenever the two

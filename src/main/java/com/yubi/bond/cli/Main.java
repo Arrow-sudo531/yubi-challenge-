@@ -8,6 +8,7 @@ import com.yubi.bond.engine.BondRecord;
 import com.yubi.bond.engine.BondResult;
 import com.yubi.bond.io.BondRecordParser;
 import com.yubi.bond.io.CalendarReader;
+import com.yubi.bond.io.DataDirectory;
 import com.yubi.bond.io.DemandReader;
 import com.yubi.bond.io.InputFile;
 import com.yubi.bond.io.InputFormatException;
@@ -110,19 +111,11 @@ public final class Main {
 
     private static int runData(Map<String, String> opts, PrintStream out, PrintStream err) {
         allow(opts, "data", "out", "threads", "strict");
-        Path dir = path(opts, "data", true);
-        if (!Files.isDirectory(dir)) {
-            throw new InputFormatException(dir + " is not a directory");
+        DataDirectory.Found found = DataDirectory.scan(path(opts, "data", true));
+        for (String note : found.notes()) {
+            err.println("note: " + note);
         }
-        Path bonds = dir.resolve("bonds.csv");
-        if (!Files.exists(bonds)) {
-            bonds = dir.resolve("bonds.json");
-        }
-        if (!Files.exists(bonds)) {
-            throw new InputFormatException(dir + " has neither bonds.csv nor bonds.json");
-        }
-        return price(bonds, existing(dir.resolve("calendars.json")), existing(dir.resolve("market.json")),
-                existing(dir.resolve("demand.csv")), opts, out, err);
+        return price(found.bonds(), found.calendars(), found.market(), found.demand(), opts, out, err);
     }
 
     /** Runs whichever sections have inputs and writes one report. */

@@ -11,7 +11,7 @@ Price fixed-rate, zero-coupon, amortizing and callable/puttable bonds determinis
 A desk uploads end-of-day term sheets (CSV or JSON) with prices. The engine solves yields, prices off the bootstrapped curve and reports Z-spreads. The report records every input's SHA-256 and the snapshot id, so an auditor can reproduce any number later. Bad records get an error code and line number; the rest still price.
 
 ## 3. User Interface Design
-CLI: `run --data DIR`, `price`, `elasticity`, `bench`, `version`. Output: one JSON report with conventions, curve nodes and repricing errors, per-bond cash flows and an error-code summary. Exit codes: 0 ok, 1 `--strict` failures, 2 usage, 3 unusable file. Inputs tolerate other header styles, aliases (`ISIN`, `ytm`), `%` rates and day-first dates; probable field-name typos are rejected, never defaulted. `make run DATA=dir` prices your own files. Schema: `data/README.md`.
+CLI: `run --data DIR`, `price`, `elasticity`, `bench`, `version`. Output: one JSON report with conventions, curve nodes and repricing errors, per-bond cash flows and an error-code summary. Exit codes: 0 ok, 1 `--strict` failures, 2 usage, 3 unusable file. Inputs tolerate other header styles, aliases (`ISIN`, `ytm`), `%` rates and day-first dates; probable field-name typos are rejected, never defaulted. `make run DATA=dir` prices any folder; file roles are detected. Schema: `data/README.md`.
 
 ## 4. System Architecture & Technical Approach
 Java 21 records and sealed types, layered: daycount → calendar → schedule → pricing → risk → curve → engine → io/cli.
@@ -24,7 +24,7 @@ Java 21 records and sealed types, layered: daycount → calendar → schedule �
 - Determinism: `StrictMath`, no clocks, hand-ordered JSON with round-trip doubles, pinned versions and digests, `--network none`, reproducible jar.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-All 215 tests run inside `docker build`; a failure fails the build.
+All 219 tests run inside `docker build`; a failure fails the build.
 - **Invariants (jqwik, logged seed 20261206):** price → yield → price round trip, price strictly decreasing in yield, par on a coupon date, accrued zero on coupon dates, dirty = clean + accrued, the curve reprices its inputs, the Z-spread round trip, and an amortizing bond equals its portfolio of bullets.
 - **References:** QuantLib 1.44 (including amortization and yield to call), SciPy and mpmath, from scripts in `tests/reference/`.
 - **Edge cases:** leap day, end of February, day 31 in 30/360, all stub types, zero coupon, negative yield, 1+y/f ≤ 0, settlement ≥ maturity, malformed data, unreachable prices.
@@ -36,7 +36,7 @@ Docker, Ryzen 5 5500U laptop (6 cores / 12 threads), SYNTHETIC seeded portfolio,
 - 1,000 bonds: 19.2k/s on 1 thread → 68.1k/s on 12 threads (3.54×).
 - 10,000 bonds (10× base): 18.3k/s → 57.5k/s on 8 threads (3.15×).
 - Output was identical in every configuration.
-- `docker build --no-cache` (images present, empty Maven cache, all tests): 64 s. A clean machine adds the image download (513 s measured on a slow link).
+- `docker build --no-cache` (images present, empty Maven cache, all tests): 64-74 s. A clean machine adds the image download (513 s measured on a slow link).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 - **double, not BigDecimal:** day counts are exact integers, and QuantLib comparisons pass at tolerances of 1e-10 or tighter.
