@@ -1,0 +1,4 @@
+QuantLib 1.44
+E amortizing  dirty=104.020821938696 clean=101.604155272030 accrued=2.416666666667
+E2 after repay (per 100 original face, QuantLib x 0.75) dirty=76.798268628774 clean=75.848268628774 accrued=0.950000000000
+F yield to call 2029-03-15 @101 from clean 104.0: ytc=0.064959991539

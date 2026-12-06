@@ -31,8 +31,15 @@ import java.util.Map;
  */
 public final class ReportWriter {
 
-    /** A named input and its hash. */
-    public record InputRef(String role, InputFile file) {
+    /** A named input, its hash, and any warnings from reading it (such as ignored columns). */
+    public record InputRef(String role, InputFile file, List<String> warnings) {
+        public InputRef {
+            warnings = List.copyOf(warnings);
+        }
+
+        public InputRef(String role, InputFile file) {
+            this(role, file, List.of());
+        }
     }
 
     /** Curve section: a bootstrap result, or the reason there is no curve. */
@@ -54,6 +61,8 @@ public final class ReportWriter {
         {"clean_dirty", "dirty = clean + accrued; accrued = 100 * coupon * dayCount(accrual start, settlement); no ex-coupon period"},
         {"yield", "street/ICMA yield compounded at coupon frequency f: dirty = sum CF_i (1 + y/f)^(-t_i), t_i = f * ACT/ACT ICMA(settlement, accrual end_i)"},
         {"risk", "Macaulay and modified duration in years, convexity in years^2, DV01 = -dP/dy * 0.0001 (analytic, at the yield)"},
+        {"amortization", "principal repaid on coupon dates per 100 original face; coupons accrue on the face outstanding at period start; prices are per 100 original face"},
+        {"calls_puts", "workout analysis, no option model: yield to each call/put date reproduces the dirty price; yield to worst = min(yield to maturity, yields to call); puts are reported but are the holder's option"},
         {"settlement", "settlement_date from the record, else the market reference_date; no settlement lag added"},
         {"curve", "bootstrapped from deposits and par bonds; log-linear discount factors; time ACT/365F from reference date; flat-forward extrapolation beyond the last node, flagged per bond"},
         {"curve_price", "dirty = sum CF_i DF(payment date_i) / DF(settlement)"},
@@ -101,6 +110,13 @@ public final class ReportWriter {
             g.writeStringField("role", in.role());
             g.writeStringField("file", in.file().name());
             g.writeStringField("sha256", in.file().sha256());
+            if (!in.warnings().isEmpty()) {
+                g.writeArrayFieldStart("warnings");
+                for (String w : in.warnings()) {
+                    g.writeString(w);
+                }
+                g.writeEndArray();
+            }
             g.writeEndObject();
         }
         g.writeEndArray();
@@ -242,8 +258,36 @@ public final class ReportWriter {
                     g.writeEndObject();
                 }
                 g.writeEndArray();
+                if (p.workouts() != null) {
+                    writeWorkouts(g, p.workouts());
+                }
             }
         }
+        g.writeEndObject();
+    }
+
+    private static void writeWorkouts(JsonGenerator g, BondResult.Workouts w) throws IOException {
+        g.writeObjectFieldStart("workouts");
+        g.writeNumberField("yield_to_worst", w.yieldToWorst());
+        g.writeNumberField("clean_price_to_worst", w.priceToWorst());
+        g.writeStringField("worst", w.worst());
+        g.writeNumberField("expired_exercise_dates", w.expired());
+        g.writeArrayFieldStart("scenarios");
+        for (BondResult.Workout s : w.items()) {
+            g.writeStartObject();
+            g.writeStringField("type", s.type());
+            g.writeStringField("date", s.date().toString());
+            g.writeNumberField("exercise_price", s.exercisePrice());
+            if (s.error() == null) {
+                g.writeNumberField("yield", s.yield());
+            } else {
+                g.writeNullField("yield");
+                g.writeStringField("error", s.error());
+            }
+            g.writeNumberField("clean_price_at_ytm", s.cleanPrice());
+            g.writeEndObject();
+        }
+        g.writeEndArray();
         g.writeEndObject();
     }
 

@@ -124,6 +124,26 @@ public enum DayCount {
                 return dc;
             }
         }
+        // Common spellings: ACTUAL for ACT, punctuation and spaces ignored. Plain ACT/ACT is the ICMA
+        // (bond) variant; 30E/360 and 30/360 ISDA are different conventions and stay rejected.
+        String key = normalized.replace("ACTUAL", "ACT").replaceAll("[^A-Z0-9/]", "");
+        switch (key) {
+            case "30/360", "30/360BONDBASIS", "THIRTY/360", "BONDBASIS" -> {
+                return THIRTY_360_BOND_BASIS;
+            }
+            case "ACT/360", "A/360", "A360" -> {
+                return ACT_360;
+            }
+            case "ACT/365", "ACT/365F", "ACT/365FIXED", "A/365F", "A365F", "A/365", "ACT/365FIX" -> {
+                return ACT_365F;
+            }
+            case "ACT/ACT", "ACT/ACTICMA", "ACT/ACTISMA", "ACT/ACTBOND", "ACTACT", "ISMA99", "ICMA" -> {
+                return ACT_ACT_ICMA;
+            }
+            default -> {
+                // fall through to the error below
+            }
+        }
         throw new IllegalArgumentException("Unknown day count: '" + text
                 + "'. Supported: 30/360, ACT/360, ACT/365F, ACT/ACT ICMA");
     }

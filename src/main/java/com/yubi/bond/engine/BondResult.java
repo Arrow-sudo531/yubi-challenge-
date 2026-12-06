@@ -22,12 +22,39 @@ public sealed interface BondResult permits BondResult.Priced, BondResult.Failed 
      * @param risk           durations, convexity, DV01 at {@code yield}
      * @param curve          curve-based measures, or the reason they are unavailable
      * @param cashFlows      remaining cash flows with discounting times (audit trail)
+     * @param workouts       call/put scenarios, or null for a bond without calls or puts
      */
     record Priced(int index, String id, int line, LocalDate settlement, Quote quote, double yield,
                   int solverIterations, double accrued, double clean, double dirty, RiskMeasures risk,
-                  CurveMeasures curve, List<CashFlow> cashFlows) implements BondResult {
+                  CurveMeasures curve, List<CashFlow> cashFlows, Workouts workouts) implements BondResult {
         public Priced {
             cashFlows = List.copyOf(cashFlows);
+        }
+    }
+
+    /**
+     * One exercise scenario: the bond redeemed on {@code date} at {@code exercisePrice} per 100 outstanding.
+     *
+     * @param type          CALL (issuer option) or PUT (holder option)
+     * @param yield         yield to this date that reproduces the bond's dirty price (NaN if {@code error})
+     * @param cleanPrice    clean price if redeemed on this date, at the bond's yield to maturity
+     * @param error         why the yield could not be solved, or null
+     */
+    record Workout(String type, LocalDate date, double exercisePrice, double yield, double cleanPrice,
+                   String error) {
+    }
+
+    /**
+     * Workout analysis (no option model): {@code yieldToWorst} is the lowest of the yield to maturity and
+     * every yield to call; {@code priceToWorst} the lowest of the clean price and every price to call.
+     * Puts are the holder's option, so they are reported but do not enter the worst case.
+     *
+     * @param expired       exercise dates on or before settlement, skipped
+     * @param worst         "MATURITY" or "CALL yyyy-MM-dd"
+     */
+    record Workouts(List<Workout> items, int expired, double yieldToWorst, double priceToWorst, String worst) {
+        public Workouts {
+            items = List.copyOf(items);
         }
     }
 

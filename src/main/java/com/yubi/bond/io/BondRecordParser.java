@@ -7,6 +7,7 @@ import com.yubi.bond.engine.BondRecord;
 import com.yubi.bond.engine.ErrorCode;
 import com.yubi.bond.engine.Quote;
 import com.yubi.bond.instrument.Bond;
+import com.yubi.bond.instrument.DatedAmount;
 import com.yubi.bond.schedule.Frequency;
 import com.yubi.bond.schedule.ScheduleRule;
 import com.yubi.bond.schedule.StubType;
@@ -23,7 +24,8 @@ import java.util.Set;
  *
  * <p>Error codes: unreadable or missing fields give PARSE_ERROR; an unknown calendar name gives
  * UNKNOWN_CALENDAR; terms that parse but are inconsistent (maturity not after issue, coupon outside
- * [0, 1], irregular term with stub NONE, schedule date outside calendar coverage) give INVALID_TERMS;
+ * [0, 1], irregular term with stub NONE, schedule date outside calendar coverage, an amortization or
+ * call/put date that is not a coupon date) give INVALID_TERMS;
  * a repeated id gives DUPLICATE_ID on every occurrence after the first.
  */
 public final class BondRecordParser {
@@ -74,9 +76,12 @@ public final class BondRecordParser {
         String calendarName;
         LocalDate settlement;
         Quote quote;
+        List<DatedAmount> amortization;
+        List<DatedAmount> calls;
+        List<DatedAmount> puts;
         try {
             f.text("id");
-            coupon = f.number("coupon_rate");
+            coupon = f.rate("coupon_rate");
             issue = f.date("issue_date");
             maturity = f.date("maturity_date");
             frequency = f.parsed("frequency", Frequency::parse);
@@ -95,13 +100,10 @@ public final class BondRecordParser {
                 throw new IllegalArgumentException("missing required field 'settlement_date' "
                         + "(no market data reference date to default to)");
             }
-            Quote.Type qt = f.parsed("quote_type", Quote::parseType);
-            double qv = f.number("quote_value");
-            try {
-                quote = new Quote(qt, qv);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("field 'quote_value': " + e.getMessage(), e);
-            }
+            quote = quote(f);
+            amortization = f.has("amortization") ? Schedules.parse("amortization", f.text("amortization")) : List.of();
+            calls = f.has("call_schedule") ? Schedules.parse("call_schedule", f.text("call_schedule")) : List.of();
+            puts = f.has("put_schedule") ? Schedules.parse("put_schedule", f.text("put_schedule")) : List.of();
         } catch (IllegalArgumentException e) {
             return invalid(index, id, raw, ErrorCode.PARSE_ERROR, e.getMessage());
         }
@@ -112,10 +114,52 @@ public final class BondRecordParser {
         }
         try {
             ScheduleRule rule = new ScheduleRule(issue, maturity, frequency, stub, eom, bdc, adjustAccrual);
-            Bond bond = Bond.create(id, coupon, redemption, dayCount, rule, calendar);
+            Bond bond = Bond.create(id, coupon, redemption, dayCount, rule, calendar, amortization, calls, puts);
             return new BondRecord.Valid(index, id, raw.line(), bond, settlement, quote);
         } catch (IllegalArgumentException e) {
             return invalid(index, id, raw, ErrorCode.INVALID_TERMS, e.getMessage());
+        }
+    }
+
+    /**
+     * The quote: {@code quote_type} + {@code quote_value}, or exactly one of the shorthand columns
+     * {@code clean_price}, {@code dirty_price}, {@code yield}. Yields may be written as decimals or with %.
+     */
+    static Quote quote(Fields f) {
+        List<String> shorthand = new ArrayList<>();
+        for (String s : List.of("clean_price", "dirty_price", "yield")) {
+            if (f.has(s)) {
+                shorthand.add(s);
+            }
+        }
+        Quote.Type qt;
+        String valueField;
+        if (f.has("quote_type") || f.has("quote_value")) {
+            if (!shorthand.isEmpty()) {
+                throw new IllegalArgumentException("give either quote_type + quote_value or one of clean_price, "
+                        + "dirty_price, yield; got both (" + String.join(", ", shorthand) + ")");
+            }
+            qt = f.parsed("quote_type", Quote::parseType);
+            valueField = "quote_value";
+        } else if (shorthand.size() == 1) {
+            valueField = shorthand.get(0);
+            qt = switch (valueField) {
+                case "clean_price" -> Quote.Type.CLEAN;
+                case "dirty_price" -> Quote.Type.DIRTY;
+                default -> Quote.Type.YIELD;
+            };
+        } else if (shorthand.isEmpty()) {
+            throw new IllegalArgumentException("missing quote: give quote_type + quote_value, or one of "
+                    + "clean_price, dirty_price, yield");
+        } else {
+            throw new IllegalArgumentException("more than one quote given (" + String.join(", ", shorthand)
+                    + "); give exactly one");
+        }
+        double qv = qt == Quote.Type.YIELD ? f.rate(valueField) : f.number(valueField);
+        try {
+            return new Quote(qt, qv);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("field '" + valueField + "': " + e.getMessage(), e);
         }
     }
 

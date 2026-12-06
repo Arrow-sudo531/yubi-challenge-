@@ -23,7 +23,13 @@ public record Quote(Type type, double value) {
 
     public static Type parseType(String text) {
         try {
-            return Type.valueOf(text.trim().toUpperCase(Locale.ROOT));
+            String key = text.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
+            return switch (key) {
+                case "CLEAN_PRICE", "PRICE", "CLEAN" -> Type.CLEAN;
+                case "DIRTY_PRICE", "FULL_PRICE", "INVOICE_PRICE", "DIRTY", "FULL" -> Type.DIRTY;
+                case "YTM", "YIELD_TO_MATURITY", "YIELD" -> Type.YIELD;
+                default -> Type.valueOf(key);
+            };
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("quote_type must be CLEAN, DIRTY or YIELD; got '" + text + "'", e);
         }

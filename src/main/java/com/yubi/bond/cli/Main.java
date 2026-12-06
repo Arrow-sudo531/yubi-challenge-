@@ -152,8 +152,12 @@ public final class Main {
         List<BondResult> results = null;
         if (bondsPath != null) {
             InputFile f = InputFile.read(bondsPath);
-            inputs.add(new ReportWriter.InputRef("term_sheets", f));
-            List<BondRecord> records = BondRecordParser.parse(TermSheetReader.read(f), calendars,
+            TermSheetReader.Result sheets = TermSheetReader.read(f);
+            inputs.add(new ReportWriter.InputRef("term_sheets", f, sheets.warnings()));
+            for (String w : sheets.warnings()) {
+                err.println("warning: " + w);
+            }
+            List<BondRecord> records = BondRecordParser.parse(sheets.records(), calendars,
                     curveSection.snapshot() == null ? null : curveSection.snapshot().referenceDate());
             results = BatchEngine.priceAll(records,
                     curveSection.result() == null ? null : curveSection.result().curve(),

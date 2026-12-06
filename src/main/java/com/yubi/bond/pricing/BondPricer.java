@@ -3,6 +3,7 @@ package com.yubi.bond.pricing;
 import com.yubi.bond.daycount.DayCount;
 import com.yubi.bond.daycount.IcmaReference;
 import com.yubi.bond.instrument.Bond;
+import com.yubi.bond.instrument.DatedAmount;
 import com.yubi.bond.schedule.CouponPeriod;
 import com.yubi.bond.schedule.Schedule;
 import java.time.LocalDate;
@@ -15,9 +16,11 @@ import java.util.Objects;
  *
  * <h2>Conventions (stated explicitly)</h2>
  * <ul>
- *   <li><b>Coupon</b> of period i: {@code 100 * couponRate * dayCount.yearFraction(start_i, end_i)}.
+ *   <li><b>Coupon</b> of period i: {@code outstanding_i * couponRate * dayCount.yearFraction(start_i, end_i)}.
  *       Accrual dates are unadjusted unless the term sheet asks otherwise.</li>
- *   <li><b>Accrued interest</b>: {@code 100 * couponRate * dayCount.yearFraction(start_k, settlement)}
+ *   <li><b>Amortization</b>: coupons accrue on the face outstanding at the start of the period; see
+ *       {@link Bond}. With no amortization the outstanding face is 100 throughout.</li>
+ *   <li><b>Accrued interest</b>: {@code outstanding_k * couponRate * dayCount.yearFraction(start_k, settlement)}
  *       for the period k with {@code start_k <= settlement < end_k}. Zero on a coupon date.
  *       No ex-coupon period.</li>
  *   <li><b>Dirty price</b> (ICMA / street convention, yield compounded at the coupon frequency f):
@@ -39,20 +42,33 @@ public final class BondPricer {
     private BondPricer() {
     }
 
-    /** All cash flows of the bond over its life, before any settlement filtering (periods = NaN). */
+    /**
+     * All cash flows of the bond over its life, before any settlement filtering (periods = NaN).
+     * Coupons accrue on the face outstanding at the start of each period; an amortization payment
+     * follows the coupon of the period it ends; the final flow repays the remaining face.
+     */
     public static List<CashFlow> allCashFlows(Bond bond) {
         Schedule s = bond.schedule();
-        List<CashFlow> out = new ArrayList<>(s.periods().size() + 1);
+        List<CashFlow> out = new ArrayList<>(s.periods().size() + 1 + bond.amortization().size());
+        double outstanding = 100.0;
+        int nextAmort = 0;
         for (CouponPeriod p : s.periods()) {
             if (!bond.isZeroCoupon()) {
                 double yf = couponFraction(bond, p.accrualStart(), p.accrualEnd());
                 out.add(new CashFlow(CashFlow.Type.COUPON, p.accrualStart(), p.accrualEnd(), p.paymentDate(),
-                        yf, 100.0 * bond.couponRate() * yf, Double.NaN));
+                        yf, outstanding * bond.couponRate() * yf, Double.NaN));
+            }
+            if (nextAmort < bond.amortization().size()
+                    && bond.amortization().get(nextAmort).date().equals(p.accrualEnd())) {
+                double a = bond.amortization().get(nextAmort++).amount();
+                out.add(new CashFlow(CashFlow.Type.AMORTIZATION, p.accrualEnd(), p.accrualEnd(), p.paymentDate(),
+                        0.0, a, Double.NaN));
+                outstanding -= a;
             }
         }
         CouponPeriod last = s.periods().get(s.periods().size() - 1);
         out.add(new CashFlow(CashFlow.Type.REDEMPTION, last.accrualEnd(), last.accrualEnd(), last.paymentDate(),
-                0.0, bond.redemption(), Double.NaN));
+                0.0, bond.redemption() * (outstanding / 100.0), Double.NaN));
         return out;
     }
 
@@ -71,7 +87,8 @@ public final class BondPricer {
         int k = s.periodIndexContaining(settlement);
         CouponPeriod current = s.periods().get(k);
         double accrued = bond.isZeroCoupon() ? 0.0
-                : 100.0 * bond.couponRate() * couponFraction(bond, current.accrualStart(), settlement);
+                : bond.outstandingAfter(current.accrualStart()) * bond.couponRate()
+                        * couponFraction(bond, current.accrualStart(), settlement);
 
         IcmaReference grid = s.icmaReference();
         List<CashFlow> future = new ArrayList<>();
@@ -83,6 +100,45 @@ public final class BondPricer {
             }
         }
         return new SettledBond(bond, settlement, accrued, future);
+    }
+
+    /**
+     * The bond as if exercised on {@code exercise.date()} (a call or put): the settled flows up to and
+     * including that coupon date, plus the outstanding face times {@code exercise.amount() / 100} paid on
+     * that date. Accrued interest is unchanged. Used for yield to call / put / worst.
+     *
+     * @throws IllegalArgumentException if the exercise date is not after settlement
+     */
+    public static SettledBond toExercise(SettledBond sb, DatedAmount exercise) {
+        LocalDate d = exercise.date();
+        if (!d.isAfter(sb.settlement())) {
+            throw new IllegalArgumentException("exercise date " + d + " is not after settlement " + sb.settlement());
+        }
+        List<CashFlow> flows = new ArrayList<>();
+        LocalDate payment = null;
+        double t = Double.NaN;
+        for (CashFlow cf : sb.cashFlows()) {
+            if (cf.accrualEnd().isAfter(d)) {
+                break;
+            }
+            flows.add(cf);
+            if (cf.accrualEnd().equals(d)) {
+                payment = cf.paymentDate();
+                t = cf.periods();
+            }
+        }
+        if (payment == null) { // zero-coupon bond: no coupon flow on the exercise date
+            payment = d;
+            t = sb.bond().schedule().icmaReference().periodsBetween(sb.settlement(), d);
+            for (CouponPeriod p : sb.bond().schedule().periods()) {
+                if (p.accrualEnd().equals(d)) {
+                    payment = p.paymentDate();
+                }
+            }
+        }
+        double amount = sb.bond().outstandingAfter(d) * (exercise.amount() / 100.0);
+        flows.add(new CashFlow(CashFlow.Type.EXERCISE, d, d, payment, 0.0, amount, t));
+        return new SettledBond(sb.bond(), sb.settlement(), sb.accruedInterest(), flows);
     }
 
     /** Dirty price per 100 face for yield {@code y} (decimal, compounded at the coupon frequency). */

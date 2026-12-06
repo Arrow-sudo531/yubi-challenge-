@@ -6,7 +6,8 @@ import java.util.Objects;
 /**
  * One future cash flow per 100 face, with the intermediate numbers needed to audit it.
  *
- * @param type            COUPON or REDEMPTION
+ * @param type            COUPON, AMORTIZATION (scheduled principal), REDEMPTION (final principal) or
+ *                        EXERCISE (principal paid on a call/put date, workout scenarios only)
  * @param accrualStart    coupon accrual start (redemption: maturity)
  * @param accrualEnd      coupon accrual end; the date discounting is measured to
  * @param paymentDate     business-day-adjusted payment date
@@ -18,7 +19,7 @@ import java.util.Objects;
 public record CashFlow(Type type, LocalDate accrualStart, LocalDate accrualEnd, LocalDate paymentDate,
                        double accrualFraction, double amount, double periods) {
 
-    public enum Type { COUPON, REDEMPTION }
+    public enum Type { COUPON, AMORTIZATION, REDEMPTION, EXERCISE }
 
     public CashFlow {
         Objects.requireNonNull(type, "type");

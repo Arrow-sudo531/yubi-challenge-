@@ -32,8 +32,22 @@ public enum Frequency {
                 return f;
             }
         }
-        if (key.equals("SEMIANNUAL")) {
-            return SEMI_ANNUAL;
+        switch (key) {
+            case "SEMIANNUAL", "SEMI_ANNUALLY", "SEMIANNUALLY", "HALF_YEARLY", "HALFYEARLY", "S", "SA", "6M" -> {
+                return SEMI_ANNUAL;
+            }
+            case "ANNUALLY", "YEARLY", "A", "1Y", "12M" -> {
+                return ANNUAL;
+            }
+            case "Q", "3M" -> {
+                return QUARTERLY;
+            }
+            case "M", "1M" -> {
+                return MONTHLY;
+            }
+            default -> {
+                // fall through to the error below
+            }
         }
         throw new IllegalArgumentException("Unknown frequency: '" + text
                 + "'. Supported: ANNUAL, SEMI_ANNUAL, QUARTERLY, MONTHLY (or 1, 2, 4, 12)");

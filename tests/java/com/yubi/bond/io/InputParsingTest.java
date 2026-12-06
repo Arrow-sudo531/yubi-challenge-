@@ -27,8 +27,8 @@ class InputParsingTest {
     }
 
     private static List<BondRecord> parseCsv(String... rows) {
-        return BondRecordParser.parse(TermSheetReader.read(file("t.csv", HEADER + "\n" + String.join("\n", rows))),
-                CALS, SETTLE);
+        return BondRecordParser.parse(TermSheetReader.read(file("t.csv", HEADER + "\n" + String.join("\n", rows)))
+                .records(), CALS, SETTLE);
     }
 
     private static BondRecord.Invalid invalid(BondRecord r) {
@@ -62,13 +62,13 @@ class InputParsingTest {
     }
 
     @Test
-    void unknownCsvColumnRejectsTheFileInsteadOfSilentlyUsingDefaults() {
+    void misspeltCsvColumnRejectsTheFileInsteadOfSilentlyUsingDefaults() {
         InputFormatException e = assertThrows(InputFormatException.class,
-                () -> TermSheetReader.read(file("t.csv", HEADER + ",stubtype\n")));
-        assertTrue(e.getMessage().contains("stubtype"), e.getMessage());
+                () -> TermSheetReader.read(file("t.csv", HEADER + ",stub_tpye\n")));
+        assertTrue(e.getMessage().contains("stub_tpye"), e.getMessage());
         // also when every data row is malformed (regression: the check used to wait for a good row)
         assertThrows(InputFormatException.class,
-                () -> TermSheetReader.read(file("t.csv", HEADER + ",stubtype\nonly-one-field\n")));
+                () -> TermSheetReader.read(file("t.csv", HEADER + ",stub_tpye\nonly-one-field\n")));
     }
 
     // ---- field validation -----------------------------------------------------------------------
@@ -88,13 +88,19 @@ class InputParsingTest {
 
     @Test
     void numbersMustBePlainFiniteDecimals() {
-        for (String bad : List.of("5%", "0x1p-4", "NaN", "Infinity", "1,000", "1e999", "- 1", "")) {
+        for (String bad : List.of("5pct", "5%%", "0x1p-4", "NaN", "Infinity", "1,000", "1e999", "- 1", "")) {
             String row = "B,\"" + bad + "\",2025-01-15,2030-01-15,2,30/360,CLEAN,99.5";
             BondRecord.Invalid inv = invalid(parseCsv(row).get(0));
             assertEquals(ErrorCode.PARSE_ERROR, inv.code(), bad);
             assertTrue(inv.message().contains("coupon_rate"), inv.message());
         }
         assertInstanceOf(BondRecord.Valid.class, parseCsv("B,5e-2,2025-01-15,2030-01-15,2,30/360,CLEAN,.995e2").get(0));
+        // A percent sign is explicit, so it is read as /100; a bare 5 is never rescaled and fails the range check.
+        BondRecord.Valid pct = assertInstanceOf(BondRecord.Valid.class,
+                parseCsv("B,5%,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5").get(0));
+        assertEquals(0.05, pct.bond().couponRate());
+        assertEquals(ErrorCode.INVALID_TERMS,
+                invalid(parseCsv("B,5,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5").get(0)).code());
     }
 
     @Test
@@ -127,7 +133,7 @@ class InputParsingTest {
     void unknownCalendarIsReportedPerRecord() {
         String h = HEADER + ",calendar\n";
         List<BondRecord> recs = BondRecordParser.parse(TermSheetReader.read(file("t.csv",
-                h + "B,0.05,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5,MOON\n")), CALS, SETTLE);
+                h + "B,0.05,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5,MOON\n")).records(), CALS, SETTLE);
         BondRecord.Invalid inv = invalid(recs.get(0));
         assertEquals(ErrorCode.UNKNOWN_CALENDAR, inv.code());
         assertTrue(inv.message().contains("MOON"));
@@ -136,7 +142,7 @@ class InputParsingTest {
     @Test
     void settlementIsRequiredWhenThereIsNoMarketReferenceDate() {
         List<BondRecord> recs = BondRecordParser.parse(TermSheetReader.read(file("t.csv",
-                HEADER + "\nB,0.05,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5\n")), CALS, null);
+                HEADER + "\nB,0.05,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5\n")).records(), CALS, null);
         assertTrue(invalid(recs.get(0)).message().contains("settlement_date"));
     }
 
@@ -151,7 +157,7 @@ class InputParsingTest {
                    "end_of_month": false, "settlement_date": null}
                 ]""";
         BondRecord.Valid fromJson = assertInstanceOf(BondRecord.Valid.class,
-                BondRecordParser.parse(TermSheetReader.read(file("t.json", json)), CALS, SETTLE).get(0));
+                BondRecordParser.parse(TermSheetReader.read(file("t.json", json)).records(), CALS, SETTLE).get(0));
         BondRecord.Valid fromCsv = assertInstanceOf(BondRecord.Valid.class,
                 parseCsv("B1,0.05,2025-01-15,2030-01-15,2,30/360,CLEAN,99.5").get(0));
         assertEquals(fromCsv.bond(), fromJson.bond());
@@ -163,14 +169,14 @@ class InputParsingTest {
     void jsonRecordErrorsArePerRecord() {
         String json = """
                 [
-                  {"id": "TYPO", "coupon_rate": 0.05, "stubtype": "SHORT_FRONT"},
+                  {"id": "TYPO", "coupon_rate": 0.05, "stub_tpye": "SHORT_FRONT"},
                   [1, 2],
                   {"id": "NESTED", "coupon_rate": {"value": 0.05}},
                   {"id": "OK", "coupon_rate": 0.05, "issue_date": "2025-01-15", "maturity_date": "2030-01-15",
                    "frequency": "SEMI_ANNUAL", "day_count": "30/360", "quote_type": "YIELD", "quote_value": 0.05}
                 ]""";
-        List<BondRecord> recs = BondRecordParser.parse(TermSheetReader.read(file("t.json", json)), CALS, SETTLE);
-        assertTrue(invalid(recs.get(0)).message().contains("stubtype"));
+        List<BondRecord> recs = BondRecordParser.parse(TermSheetReader.read(file("t.json", json)).records(), CALS, SETTLE);
+        assertTrue(invalid(recs.get(0)).message().contains("stub_tpye"));
         assertEquals(ErrorCode.PARSE_ERROR, invalid(recs.get(1)).code());
         assertTrue(invalid(recs.get(2)).message().contains("coupon_rate"));
         assertInstanceOf(BondRecord.Valid.class, recs.get(3));

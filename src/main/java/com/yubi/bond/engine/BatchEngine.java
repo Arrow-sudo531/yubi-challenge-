@@ -2,6 +2,8 @@ package com.yubi.bond.engine;
 
 import com.yubi.bond.curve.CurvePricer;
 import com.yubi.bond.curve.DiscountCurve;
+import com.yubi.bond.instrument.Bond;
+import com.yubi.bond.instrument.DatedAmount;
 import com.yubi.bond.pricing.BondPricer;
 import com.yubi.bond.pricing.CashFlow;
 import com.yubi.bond.pricing.SettledBond;
@@ -98,7 +100,7 @@ public final class BatchEngine {
             RiskMeasures risk = RiskMeasures.at(sb, y);
             BondResult.CurveMeasures cm = curveMeasures(sb, curve, curveUnavailableReason, dirty);
             return new BondResult.Priced(r.index(), r.id(), r.line(), r.settlement(), r.quote(), y, iterations,
-                    accrued, dirty - accrued, dirty, risk, cm, sb.cashFlows());
+                    accrued, dirty - accrued, dirty, risk, cm, sb.cashFlows(), workouts(sb, y, dirty));
         } catch (SolverException e) {
             return new BondResult.Failed(r.index(), r.id(), r.line(), ErrorCode.SOLVER_ERROR, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -107,6 +109,48 @@ public final class BatchEngine {
             return new BondResult.Failed(r.index(), r.id(), r.line(), ErrorCode.INTERNAL_ERROR,
                     e.getClass().getSimpleName() + ": " + e.getMessage());
         }
+    }
+
+    /** Yield to each call/put date from the bond's dirty price, and the price to each date at its yield. */
+    static BondResult.Workouts workouts(SettledBond sb, double ytm, double dirty) {
+        Bond bond = sb.bond();
+        if (bond.calls().isEmpty() && bond.puts().isEmpty()) {
+            return null;
+        }
+        List<BondResult.Workout> items = new ArrayList<>();
+        int expired = 0;
+        double clean = dirty - sb.accruedInterest();
+        double ytw = ytm;
+        double ptw = clean;
+        String worst = "MATURITY";
+        for (int k = 0; k < 2; k++) {
+            String type = k == 0 ? "CALL" : "PUT";
+            for (DatedAmount ex : k == 0 ? bond.calls() : bond.puts()) {
+                if (!ex.date().isAfter(sb.settlement())) {
+                    expired++;
+                    continue;
+                }
+                SettledBond w = BondPricer.toExercise(sb, ex);
+                double priceAtYtm = BondPricer.dirtyPrice(w, ytm) - sb.accruedInterest();
+                double y;
+                String error = null;
+                try {
+                    y = YieldSolver.solveFromDirty(w, dirty).yield();
+                } catch (SolverException | IllegalArgumentException e) {
+                    y = Double.NaN;
+                    error = e.getMessage();
+                }
+                items.add(new BondResult.Workout(type, ex.date(), ex.amount(), y, priceAtYtm, error));
+                if (k == 0) {
+                    if (error == null && y < ytw) {
+                        ytw = y;
+                        worst = "CALL " + ex.date();
+                    }
+                    ptw = Math.min(ptw, priceAtYtm);
+                }
+            }
+        }
+        return new BondResult.Workouts(items, expired, ytw, ptw, worst);
     }
 
     private static BondResult.CurveMeasures curveMeasures(SettledBond sb, DiscountCurve curve, String reason,

@@ -3,15 +3,15 @@ package com.yubi.bond.io;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
  * Minimal RFC 4180-style CSV reader that keeps line numbers.
  *
  * <ul>
- *   <li>First non-comment line is the header; names are trimmed and lower-cased.</li>
- *   <li>Fields are comma-separated; double-quoted fields may contain commas and doubled quotes ("").
+ *   <li>First non-comment line is the header; names are normalised by {@link FieldNames#normalise}
+ *       (trimmed, BOM removed, camelCase split, lower snake case).</li>
+ *   <li>Fields are comma-separated (semicolon or tab if the header has no comma); double-quoted fields may contain commas and doubled quotes ("").
  *       Quoted fields cannot span lines.</li>
  *   <li>Blank lines and lines starting with {@code #} are skipped (sample files use # for labels).</li>
  *   <li>A row with the wrong number of fields or an unterminated quote is returned as an error row,
@@ -43,6 +43,7 @@ public final class CsvReader {
         String[] lines = text.split("\r?\n", -1);
         List<String> header = null;
         List<Row> rows = new ArrayList<>();
+        char delimiter = ',';
         for (int i = 0; i < lines.length; i++) {
             String raw = lines[i];
             int lineNo = i + 1;
@@ -50,17 +51,18 @@ public final class CsvReader {
                 continue;
             }
             if (header == null) {
-                List<String> h = split(raw);
+                delimiter = detectDelimiter(raw);
+                List<String> h = split(raw, delimiter);
                 if (h == null) {
                     throw new IllegalArgumentException("line " + lineNo + ": malformed CSV header");
                 }
-                header = h.stream().map(s -> s.trim().toLowerCase(Locale.ROOT)).toList();
+                header = h.stream().map(FieldNames::normalise).toList();
                 if (header.stream().distinct().count() != header.size()) {
                     throw new IllegalArgumentException("line " + lineNo + ": duplicate column names in header");
                 }
                 continue;
             }
-            List<String> values = split(raw);
+            List<String> values = split(raw, delimiter);
             if (values == null) {
                 rows.add(new Row(lineNo, Map.of(), "unterminated quoted field"));
             } else if (values.size() != header.size()) {
@@ -79,8 +81,23 @@ public final class CsvReader {
         return new Table(header, rows);
     }
 
-    /** Splits one line; null if a quote is not terminated. */
+    /** Comma, unless the header has no comma but has a semicolon or tab (common spreadsheet exports). */
+    static char detectDelimiter(String headerLine) {
+        if (headerLine.indexOf(',') >= 0) {
+            return ',';
+        }
+        if (headerLine.indexOf(';') >= 0) {
+            return ';';
+        }
+        return headerLine.indexOf('\t') >= 0 ? '\t' : ',';
+    }
+
     static List<String> split(String line) {
+        return split(line, ',');
+    }
+
+    /** Splits one line; null if a quote is not terminated. */
+    static List<String> split(String line, char delimiter) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         boolean inQuotes = false;
@@ -99,7 +116,7 @@ public final class CsvReader {
                 }
             } else if (c == '"') {
                 inQuotes = true;
-            } else if (c == ',') {
+            } else if (c == delimiter) {
                 out.add(cur.toString());
                 cur.setLength(0);
             } else {

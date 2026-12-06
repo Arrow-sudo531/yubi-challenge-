@@ -67,8 +67,8 @@ class MainTest {
         JsonNode root = new ObjectMapper().readTree(r.out());
 
         JsonNode summary = root.get("summary");
-        assertEquals(30, summary.get("records").asInt());
-        assertEquals(17, summary.get("priced").asInt());
+        assertEquals(33, summary.get("records").asInt());
+        assertEquals(20, summary.get("priced").asInt());
         Map<String, Integer> byCode = new TreeMap<>();
         summary.get("failed_by_code").properties().forEach(e -> byCode.put(e.getKey(), e.getValue().asInt()));
         assertEquals(Map.of("PARSE_ERROR", 5, "DUPLICATE_ID", 1, "UNKNOWN_CALENDAR", 1, "INVALID_TERMS", 3,
@@ -85,6 +85,19 @@ class MainTest {
                 // Coupon date, coupon = yield: par exactly (up to rounding), accrued zero.
                 assertEquals(0.0, b.get("accrued").asDouble());
                 assertEquals(100.0, b.get("clean_price").asDouble(), 1e-12);
+            }
+            if (b.get("id").asText().equals("CALLABLE-PREMIUM")) {
+                // premium bond callable soon at 102: the near call is the worst case
+                JsonNode w = b.get("workouts");
+                assertEquals("CALL 2027-03-15", w.get("worst").asText());
+                assertTrue(w.get("yield_to_worst").asDouble() < b.get("yield").asDouble());
+            }
+            if (b.get("id").asText().equals("AMORT-SINKER")) {
+                long amort = 0;
+                for (JsonNode cf : b.get("cash_flows")) {
+                    amort += cf.get("type").asText().equals("AMORTIZATION") ? 1 : 0;
+                }
+                assertEquals(4, amort);
             }
             if (b.get("id").asText().equals("LONG-40Y")) {
                 assertTrue(b.get("curve").get("uses_extrapolation").asBoolean());
@@ -133,7 +146,7 @@ class MainTest {
         JsonNode first = root.get("bonds").get(0);
         assertEquals("UNAVAILABLE", first.get("curve").get("status").asText());
         assertTrue(first.get("curve").get("reason").asText().contains("NOPE"));
-        assertTrue(root.get("bonds").get(2).get("error").get("message").asText().contains("stubtype"));
+        assertTrue(root.get("bonds").get(2).get("error").get("message").asText().contains("stub_tpye"));
     }
 
     @Test
